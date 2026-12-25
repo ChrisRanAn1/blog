@@ -42,6 +42,20 @@ require!(!ctx.accounts.vault.paused || ctx.accounts.position.shares > 0, Paused)
 
 The victim position has shares, so the exploit path was the *only* open deposit path.
 
+## How the drain works
+
+In an attacker's shoes, end to end:
+
+1. Pick the target Position. The vault has one: `EYWK5…`, `owner = 9joe…`, `shares = 931,833,099,208` kTokens — the entire vault. No account data is private; the position PDA `[b"position", vault, owner]` is derivable by anyone.
+2. Call `deposit(amount, 0)` with `user` = attacker (signer), `position_owner` = the victim's pubkey, `position` = the victim's Position PDA, `user_sol` = the attacker's own wSOL account, and the vault's Kamino accounts. `position_owner` never signs, so the victim does not need to be involved in any way.
+3. Pick `amount` so the kTokens minted by Kamino exceed `position.shares`. At the reserve's exchange rate (≈1.165 lamports per kToken) that means a deposit of at least **1,085.6 SOL**. The deposit handler then runs `sync_controller(attacker, minted)`: since pre-deposit `shares` < `minted`, `position.owner` flips to the attacker, and `shares` becomes `V + M`.
+4. Wait 5 slots. `withdraw(V + M, 0)` passes: `shares <= position.shares`, `withdraw_delay_elapsed`, and `position.controller() == attacker`.
+5. The vault redeems `V + M` kTokens from the Kamino reserve, pays the attacker wSOL minus the 25 bps withdrawal fee, and records `total_shares = 0`.
+
+Every guard on the path is satisfied for free: the ledger check `vault_ctoken.amount >= total_shares` is exact (931,833,099,208 == 931,833,099,208), the reward stream is off so no reward config account is required, and the pause check only looks at `position.shares > 0`.
+
+The attacker deposits ~1,085.6 SOL and walks away with ~2,165.8 SOL — the victim's ~1,080 SOL, minus the fee, is the profit.
+
 ## Something felt off
 
 A critical like this in public code with money in it should have been exploited quickly. It hadn't been. And there was nobody to report it to: no website, no Twitter, no Discord, no audit, and the GitHub org and the only active account were created a day after the deployment. So I looked at the chain.
@@ -75,5 +89,3 @@ A critical like this in public code with money in it should have been exploited 
 A $60k bite. The only "victim" is almost certainly the team. The vault has been paused since day one, leaving exactly one instruction path open — the exploit. The entry ticket to steal $66k is $66k of your own. This is a bait for AI hunters.
 
 And the trap can close in one transaction. The same key that controls the vault is also the program's upgrade authority; replacement code can sit pre-uploaded in a buffer account, and the moment a deposit lands a single upgrade swaps the program and makes the withdrawal revert. Whatever watching they have — a balance subscription, a websocket log filter — the 5-slot delay is more than enough time for it.
-
-The lesson: AI made finding bugs cheap, but proving reachability is still the job. First question for any finding should be — who actually loses money here, and is the "victim" even a third party?
