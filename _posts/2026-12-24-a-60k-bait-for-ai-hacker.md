@@ -1,5 +1,5 @@
 ---
-title: "A 60k bite for AI hacker"
+title: "A 60k bait for AI hacker"
 date: 2026-12-24 10:00:00 +0800
 ---
 
@@ -86,6 +86,6 @@ A critical like this in public code with money in it should have been exploited 
 
 ## Conclusion
 
-A $60k bite. The only "victim" is almost certainly the team. The vault has been paused since day one, leaving exactly one instruction path open — the exploit. The entry ticket to steal $66k is $66k of your own. This is a bait for AI hunters.
+A $60k bait. The only "victim" is almost certainly the team. The vault has been paused since day one, leaving exactly one instruction path open — the exploit. The entry ticket to steal $66k is $66k of your own. This is a bait for AI hunters.
 
 And the trap can close in one transaction. The same key that controls the vault is also the program's upgrade authority; replacement code can sit pre-uploaded in a buffer account, and the moment a deposit lands a single upgrade swaps the program and makes the withdrawal revert. Whatever watching they have — a balance subscription, a websocket log filter — the 5-slot delay is more than enough time for it.
